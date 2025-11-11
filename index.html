@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sorteio Oficial</title>
+
+  <!-- PWA / iOS full-screen -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Sorteio">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <style>
+    :root{ --bg:#0a0a0d; --fg:#e6e6ec; --muted:#9aa0a6; --accent:#e50914; --neon:#70f; --green:#0f0; }
+    *{box-sizing:border-box}
+    html,body{height:100%;background:var(--bg);color:var(--fg);margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Inter,Arial,sans-serif}
+    body{overflow:hidden}
+    button,input,select,textarea{font:inherit}
+
+    .app{position:relative;min-height:100%;display:grid;place-items:center;padding:clamp(12px,2.5vmin,32px)}
+    .card{position:relative;width:min(920px,100%);min-height:60vh;background:#0c0c12cc;border:1px solid #1b1b23;border-radius:18px;box-shadow:0 10px 40px #0009;overflow:hidden}
+    .cardHeader{padding:18px 20px;border-bottom:1px solid #1b1b23;display:flex;align-items:center;gap:12px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+    .title{font-weight:700;letter-spacing:.5px}
+    .subtitle{font-size:.9rem;color:var(--muted)}
+    .content{padding:20px;position:relative}
+
+    .hidden{display:none !important}
+
+    .gate{position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 10%,#15151d 0%,#09090d 60%,#000 100%);display:grid;place-items:center;z-index:9999;pointer-events:auto}
+    .gateInner{max-width:520px;padding:26px;border:1px solid #1b1b23;border-radius:16px;background:#0c0c12dd;backdrop-filter:blur(2px);text-align:center}
+    .gate h1{margin:0 0 8px;font-weight:800;letter-spacing:.6px}
+    .gate p{margin:0 0 18px;color:var(--muted)}
+    .btn{cursor:pointer;border:1px solid #2a2a33;background:#12121a;color:var(--fg);padding:12px 16px;border-radius:12px;transition:.25s transform,.25s box-shadow}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 10px 30px #0006}
+    .btnAccent{background:linear-gradient(90deg,#b00,#f30);border-color:#400}
+
+    form{display:grid;gap:14px}
+    .row{display:grid;gap:6px}
+    label{font-size:.92rem;color:#cfd3d9}
+    input,select,textarea{width:100%;background:#0b0b12;border:1px solid #1f1f28;color:var(--fg);padding:12px 14px;border-radius:10px;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:#3333aa;box-shadow:0 0 0 3px #3333aa40}
+    .progress{height:8px;background:#101017;border:1px solid #1f1f28;border-radius:999px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,#6f6,#0f0 40%,#f00 80%);transition:width .4s ease}
+
+    .glitchText{position:relative;display:inline-block}
+    .glitchText::before,.glitchText::after{content:attr(data-txt);position:absolute;inset:0;mix-blend-mode:screen;pointer-events:none}
+    .glitchText::before{transform:translate(1px,0);text-shadow:-1px 0 #f00;clip-path:inset(0 0 20% 0);animation:shiftX 3s infinite steps(1)}
+    .glitchText::after{transform:translate(-1px,0);text-shadow:1px 0 #0ff;clip-path:inset(60% 0 0 0);animation:shiftY 2.4s infinite steps(1)}
+    @keyframes shiftX{50%{transform:translate(-1px,0)} 60%{transform:translate(2px,0)} }
+    @keyframes shiftY{40%{transform:translate(1px,0)} 55%{transform:translate(-2px,0)} }
+
+    .scanlines{pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(#0000, #0000 2px, #000 2px, #000 3px);mix-blend-mode:soft-light;opacity:.25}
+    .grain{pointer-events:none;position:absolute;inset:-10%;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.2"/></svg>');opacity:.3;mix-blend-mode:overlay;animation:grain 6s steps(10) infinite}
+    @keyframes grain{to{transform:translate(-10%, -10%)}}
+
+    .flicker{animation:flicker .12s infinite}
+    @keyframes flicker{0%{filter:brightness(1)} 50%{filter:brightness(2) contrast(1.3) hue-rotate(10deg)} 51%{filter:brightness(.2) contrast(2) hue-rotate(-30deg)} 100%{filter:brightness(1)}}
+
+    .floating{position:fixed;padding:10px 12px;background:#111;border:1px solid #2b2b33;color:#f66;border-radius:10px;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(.8);animation:floatUp 2.8s ease-out forwards}
+    @keyframes floatUp{10%{opacity:.95} 85%{opacity:.95} 100%{opacity:0; transform:translate(-50%,-110%) scale(.9)}}
+
+    .sanity{position:absolute;top:12px;right:12px;background:#0b0b12;border:1px solid #1f1f28;border-radius:999px;padding:6px 10px;font-size:.85rem;display:flex;gap:8px;align-items:center}
+    .sanity .meter{width:80px;height:6px;background:#111;border-radius:999px;overflow:hidden}
+    .sanity .meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#0f0,#ff0,#f00);transform-origin:left;transform:scaleX(1)}
+
+    .timer{position:absolute;left:12px;top:12px;color:#aaa;font-size:.85rem}
+
+    .jump{position:fixed;inset:0;background:#000;display:grid;place-items:center;z-index:40;opacity:0;pointer-events:none;transition:opacity .08s ease}
+    .jump.show{opacity:1;pointer-events:auto}
+    .face{width:min(90vmin,900px);aspect-ratio:1/1;background:
+        radial-gradient(circle at 50% 60%,#000 0 42%,#c00 43% 44%,#000 45%),
+        radial-gradient(circle at 32% 38%,#fff 0 9%,#111 10% 18%,#0000 19%),
+        radial-gradient(circle at 68% 38%,#fff 0 9%,#111 10% 18%,#0000 19%),
+        radial-gradient(circle at 32% 38%,#0000 0 12%,#c00 13% 14%,#0000 15%),
+        radial-gradient(circle at 68% 38%,#0000 0 12%,#c00 13% 14%,#0000 15%),
+        radial-gradient(ellipse at 50% 80%,#700 0 10%,#0000 11%),
+        radial-gradient(ellipse at 50% 80%,#b00 0 6%,#0000 7%),
+        radial-gradient(circle at 50% 50%,#300 0 60%,#0000 61%);
+        filter:contrast(1.4) saturate(1.4);animation:zoom .22s ease-out forwards}
+    @keyframes zoom{from{transform:scale(.2) rotate(2deg)} to{transform:scale(1.2) rotate(-2deg)}}
+
+    .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#101018;border:1px solid #2b2b33;border-radius:12px;padding:10px 14px;font-size:.9rem;color:#ccc;z-index:50}
+
+    .strikeSwap{position:relative;display:inline-block}
+    .strikeSwap del{opacity:.85;color:#f55}
+    .strikeSwap ins{color:#0f0;text-decoration:none}
+
+    .access{position:fixed;top:8px;left:8px;opacity:.6;font-size:.75rem}
+    .access button{all:unset;cursor:pointer;color:#888;padding:4px 8px;border:1px dashed #333;border-radius:8px}
+
+    @media (max-width:600px){ .card{min-height:70vh} .gateInner{padding:18px} }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="card" id="card">
+    <div class="cardHeader">
+      <span class="dot" aria-hidden></span>
+      <div>
+        <div class="title glitchText" data-txt="Sorteio Oficial">Sorteio Oficial</div>
+        <div class="subtitle" id="sub">Ganhe prêmios exclusivos respondendo ao questionário</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="timer" id="timer">Tempo estimado: <span id="eta">00:59</span></div>
+      <div class="sanity" id="sanity">Sanidade <span class="meter"><i id="san"></i></span></div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <form id="form"></form>
+    </div>
+    <div class="scanlines"></div>
+    <div class="grain"></div>
+    <div class="gate" id="gate" role="dialog" aria-modal="true">
+      <div class="gateInner">
+        <h1 class="glitchText" data-txt="Sorteio Oficial">Sorteio Oficial</h1>
+        <p>Toque em <b>Entrar</b> para iniciar. Som recomendado. Conteúdo com flashes e efeitos.</p>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button class="btn" id="muteToggle" type="button">Som: Ligado</button>
+          <button class="btn btnAccent" id="enter" type="button">Entrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="jump" id="jump"><div class="face" aria-hidden></div></div>
+  <div class="toast hidden" id="toast">Conectando ao servidor do sorteio…</div>
+  <div class="access"><button id="safe">Modo seguro</button></div>
+</div>
+
+<script>
+(function(){
+  const $ = sel => document.querySelector(sel);
+  const form = $('#form');
+  const bar = $('#bar');
+  const eta = $('#eta');
+  const san = $('#san');
+  const sub = $('#sub');
+  const gate = $('#gate');
+  const enterBtn = $('#enter');
+  const muteBtn = $('#muteToggle');
+  const jump = $('#jump');
+  const toast = $('#toast');
+  const safeBtn = $('#safe');
+  const card = $('#card');
+
+  let questions = [
+    {label:'Nome completo', type:'text', id:'nome', ph:'Ex: Maria Silva'},
+    {label:'E-mail', type:'email', id:'email', ph:'seu@email.com'},
+    {label:'Telefone (WhatsApp)', type:'tel', id:'fone', ph:'(xx) xxxxx-xxxx'},
+    {label:'Cidade', type:'text', id:'cidade', ph:'Sua cidade'},
+    {label:'Idade', type:'number', id:'idade', ph:'18+'},
+    {label:'Concorda com os termos do sorteio?', type:'select', id:'termos', options:['Selecione','Concordo','Discordo']},
+    {label:'Qual prêmio você quer ganhar?', type:'text', id:'premio', ph:'Descreva'},
+    {label:'Horário preferido para contato', type:'text', id:'hora', ph:'Manhã, tarde…'},
+    {label:'Você já participou deste sorteio antes?', type:'select', id:'antes', options:['Selecione','Não','Sim']},
+    {label:'Descreva em 3 palavras como está se sentindo agora', type:'text', id:'sentir', ph:'3 palavras…'}
+  ];
+
+  let progress = 0; let sanity = 1; let audioOn = true; let safeMode = false;
+  let started = false; let etaSec = 59; let fxTimer; let flickerTimer; let bugTimer; let heartbeatTimer;
+
+  // ====== AUDIO ======
+  const AudioFX = (()=>{
+    let ctx; try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch{ ctx = null }
+    if(!ctx){ return {ctx:null,startAmbience:()=>{},heartbeat:()=>{},sting:()=>{},setMuted:()=>{},setAmbience:()=>{},setHeartbeat:()=>{}} }
+    let master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
+    let ambienceGain = ctx.createGain(); ambienceGain.gain.value = 0; ambienceGain.connect(master);
+    let hbGain = ctx.createGain(); hbGain.gain.value = 0; hbGain.connect(master);
+
+    function startAmbience(){
+      const o1 = ctx.createOscillator(); o1.type='sawtooth'; o1.frequency.value = 58;
+      const o2 = ctx.createOscillator(); o2.type='sine'; o2.frequency.value = 116;
+      const g = ctx.createGain(); g.gain.value = .001; o1.connect(g); o2.connect(g); g.connect(ambienceGain); o1.start(); o2.start();
+      const lfo = ctx.createOscillator(); lfo.type='sine'; lfo.frequency.value = 0.08; const lfoGain = ctx.createGain(); lfoGain.gain.value = .008; lfo.connect(lfoGain); lfoGain.connect(g.gain); lfo.start();
+      const noise = ctx.createScriptProcessor(512,1,1); noise.onaudioprocess = e=>{ const out=e.outputBuffer.getChannelData(0); for(let i=0;i<out.length;i++){ out[i]=(Math.random()*2-1)*0.02 } };
+      const bp = ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 900; bp.Q.value=6; const nGain = ctx.createGain(); nGain.gain.value=0.03; noise.connect(bp); bp.connect(nGain); nGain.connect(ambienceGain);
+      ambienceGain.gain.linearRampToValueAtTime(.4, ctx.currentTime+2);
+    }
+    function heartbeat(){ if(!ctx) return; const t=ctx.currentTime; const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(60,t); const g=ctx.createGain(); g.gain.setValueAtTime(0,t); o.connect(g); g.connect(hbGain); o.start(t); o.stop(t+.1); g.gain.linearRampToValueAtTime(0.8,t+.02); g.gain.exponentialRampToValueAtTime(0.0001,t+.1); }
+    function sting(){ if(!ctx) return; const t=ctx.currentTime; const o=ctx.createOscillator(); o.type='square'; o.frequency.setValueAtTime(40,t); const g=ctx.createGain(); g.gain.setValueAtTime(0.001,t); o.connect(g); g.connect(master); o.start(t); o.frequency.exponentialRampToValueAtTime(600,t+.18); g.gain.exponentialRampToValueAtTime(1.2,t+.05); g.gain.exponentialRampToValueAtTime(0.0001,t+.35); o.stop(t+.4); }
+    function setMuted(m){ if(!ctx) return; master.gain.value = m?0:.85 }
+    function setAmbience(v){ if(!ctx) return; ambienceGain.gain.value = v }
+    function setHeartbeat(v){ if(!ctx) return; hbGain.gain.value = v }
+    return { ctx, startAmbience, heartbeat, sting, setMuted, setAmbience, setHeartbeat };
+  })();
+
+  // ====== UI Build ======
+  function buildForm(){
+    form.innerHTML='';
+    questions.forEach((q,idx)=>{
+      const row = document.createElement('div'); row.className='row';
+      const label = document.createElement('label'); label.textContent = (idx+1)+'. '+q.label; label.htmlFor=q.id;
+      let input;
+      if(q.type==='select'){
+        input = document.createElement('select');
+        q.options.forEach(opt=>{ const o=document.createElement('option'); o.textContent=opt; input.appendChild(o); })
+      } else if(q.type==='textarea'){
+        input = document.createElement('textarea'); input.rows=3
+      } else {
+        input = document.createElement('input'); input.type=q.type
+      }
+      input.id=q.id; if(q.ph) input.placeholder=q.ph;
+      row.appendChild(label); row.appendChild(input);
+      form.appendChild(row);
+
+      input.addEventListener('input',()=> onProgress(idx));
+      input.addEventListener('focus',()=> fxWhisper());
+    });
+
+    const finish = document.createElement('button'); finish.type='button'; finish.className='btn'; finish.textContent='Enviar';
+    finish.addEventListener('click', submitForm);
+    form.appendChild(finish);
+  }
+
+  function onProgress(idx){
+    progress = Math.max(progress, (idx+1)/questions.length);
+    bar.style.width = Math.round(progress*100)+'%';
+    sanity = Math.max(0.05, 1 - progress*0.8 - Math.random()*0.05);
+    san.style.transform = `scaleX(${sanity.toFixed(3)})`;
+
+    if(!safeMode){
+      if(Math.random()<0.3) floatingPrompt();
+      if(Math.random()<0.2) smallFlicker(200);
+      if(Math.random()<0.15) invertOneLabel();
+      if(progress>0.3 && Math.random()<0.2) glitchPlaceholder();
+      if(progress>0.55 && Math.random()<0.15) fakeWarning();
+      if(progress>0.7 && Math.random()<0.12) sanityQuestion();
+      if(progress>0.85 && Math.random()<0.11) scheduleJump();
+    }
+  }
+
+  function submitForm(){
+    sub.innerHTML = 'Validando sua inscrição…';
+    showToast('Conectando ao nó central…');
+    delay(()=> showToast('Calculando <span class="strikeSwap"><del>tempo de morte</del> <ins>tempo de sorteio</ins></span>…'), 1100);
+    delay(()=> showToast('Localizando outros vencedores…'), 2400);
+    delay(()=> endSequence(), 4200);
+  }
+
+  function endSequence(){
+    scheduleJump(true);
+    delay(()=>{
+      hideJump();
+      form.innerHTML = `<div style="text-align:center;display:grid;gap:10px;place-items:center;min-height:48vh">
+        <h2 class="glitchText" data-txt="VOCÊ FOI TROLADO">VOCÊ FOI TROLADO</h2>
+        <p style="color:#bbb">Este "sorteio" era uma pegadinha de terror. Respira fundo. Quer tentar de novo com outra vítima… hã… amigo?</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button class="btn" onclick="location.reload()">Reiniciar</button>
+          <button class="btn" onclick="toggleSafe()">Ativar modo seguro</button>
+        </div>
+      </div>`;
+      sub.textContent = 'Obrigado por participar';
+    }, 1200);
+  }
+
+  // ====== FX ======
+  function floatingPrompt(){
+    const m = document.createElement('div'); m.className='floating';
+    const msgs = ['você ouve isso?','olhe para trás','seu nome… quem sussurrou?','consegue ver as linhas?','sanidade: '+Math.round(sanity*100)+'%','ninguém vai atender','está sozinho?','falha detectada','sai daqui'];
+    m.textContent = msgs[Math.floor(Math.random()*msgs.length)];
+    const x = 15 + Math.random()*70; const y = 30 + Math.random()*50;
+    m.style.left = x+'%'; m.style.top = y+'%';
+    document.body.appendChild(m);
+    setTimeout(()=>m.remove(), 2800);
+    if(audioOn && Math.random()<0.7){ AudioFX.heartbeat() }
+    if(navigator.vibrate){ navigator.vibrate(30) }
+  }
+
+  function smallFlicker(ms){
+    card.classList.add('flicker');
+    setTimeout(()=>card.classList.remove('flicker'), ms||180);
+  }
+
+  function invertOneLabel(){
+    const labels = [...form.querySelectorAll('label')];
+    const l = labels[Math.floor(Math.random()*labels.length)];
+    if(!l) return;
+    const t = l.textContent;
+    l.textContent = t.split('').map(ch=> Math.random()>.9? '█' : ch).join('');
+    setTimeout(()=>{ l.textContent = t; }, 1200);
+  }
+
+  function glitchPlaceholder(){
+    const inputs = [...form.querySelectorAll('input,textarea')];
+    const i = inputs[Math.floor(Math.random()*inputs.length)]; if(!i) return;
+    const old = i.placeholder;
+    i.placeholder = 'você consegue terminar?';
+    setTimeout(()=> i.placeholder = old, 1800);
+  }
+
+  function fakeWarning(){
+    sub.innerHTML = '<span style="color:#f55">Conexão instável</span>: detectamos interferência…';
+    delay(()=> sub.textContent='Ganhe prêmios exclusivos respondendo ao questionário', 1800);
+  }
+
+  function sanityQuestion(){
+    showToast('Confirme: você está sozinho nesse ambiente?');
+  }
+
+  function fxWhisper(){
+    if(audioOn && Math.random()<0.5){ AudioFX.heartbeat() }
+  }
+
+  function scheduleJump(soft){
+    if(safeMode) return;
+    showJump();
+    if(audioOn){ AudioFX.sting() }
+    if(navigator.vibrate){ navigator.vibrate([60,60,120]) }
+    if(!soft) setTimeout(hideJump, 420);
+  }
+
+  function showJump(){ jump.classList.add('show') }
+  function hideJump(){ jump.classList.remove('show') }
+
+  function showToast(html){ toast.innerHTML = html; toast.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(()=> toast.classList.add('hidden'), 1800) }
+
+  // ====== Timers & loops ======
+  function startLoops(){
+    fxTimer = setInterval(()=> !safeMode && floatingPrompt(), 5200);
+    flickerTimer = setInterval(()=> !safeMode && smallFlicker(120+Math.random()*200), 3800);
+    bugTimer = setInterval(()=> !safeMode && invertOneLabel(), 8000);
+    heartbeatTimer = setInterval(()=> audioOn && AudioFX.heartbeat(), 1800);
+    const t = setInterval(()=>{
+      etaSec = Math.max(0, etaSec-1);
+      const m = String(Math.floor(etaSec/60)).padStart(2,'0');
+      const s = String(etaSec%60).padStart(2,'0');
+      eta.textContent = m+':'+s;
+      if(etaSec===0) clearInterval(t);
+    },1000);
+  }
+
+  function stopLoops(){ [fxTimer,flickerTimer,bugTimer,heartbeatTimer].forEach(id=> clearInterval(id)) }
+
+  // ====== Gate / Controls ======
+  muteBtn.addEventListener('click',()=>{
+    audioOn = !audioOn;
+    muteBtn.textContent = 'Som: ' + (audioOn? 'Ligado':'Desligado');
+    if(audioOn){
+      try{ AudioFX.ctx && AudioFX.ctx.resume(); }catch{}
+      AudioFX.setMuted(false); AudioFX.setAmbience(.5); AudioFX.setHeartbeat(.7);
+    } else {
+      AudioFX.setMuted(true);
+    }
+  });
+
+  enterBtn.addEventListener('click', begin);
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !started) begin(); });
+
+  function begin(){
+    if(started) return; started = true;
+    try{ gate.classList.add('hidden'); gate.style.display='none'; }catch{}
+    buildForm(); startLoops();
+    if(audioOn){ try{ AudioFX.ctx && AudioFX.ctx.resume(); }catch{}; AudioFX.setMuted(false); AudioFX.setAmbience(.5); AudioFX.setHeartbeat(.7); AudioFX.startAmbience(); }
+    try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }catch{}
+  }
+
+  function toggleSafe(){ safeMode = !safeMode; showToast('Modo seguro: '+(safeMode?'ATIVO':'desativado')) }
+  safeBtn.addEventListener('click', toggleSafe);
+
+  function delay(fn,ms){ return setTimeout(fn, ms) }
+
+  try{ const u=new URL(location.href); if(u.searchParams.get('safe')==='1'){ safeMode=true } }catch{}
+
+  const mq = matchMedia('(max-height: 540px)');
+  function setBodyOverflow(){ document.body.style.overflow = mq.matches? 'auto':'hidden' }
+  setBodyOverflow(); mq.addEventListener?.('change', setBodyOverflow);
+
+  // PWA: registra service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+})();
+</script>
+</body>
+</html>
